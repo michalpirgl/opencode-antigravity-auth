@@ -47,6 +47,12 @@ export const MODEL_ALIASES: Record<string, string> = {
   "gemini-3-flash-low": "gemini-3-flash",
   "gemini-3-flash-medium": "gemini-3-flash",
   "gemini-3-flash-high": "gemini-3-flash",
+  // Gemini 3.5 Flash - Antigravity backend currently exposes only the
+  // `gemini-3.5-flash-low` variant (verified via fetchAvailableModels).
+  // Map all other tiers down to -low so the request does not 500.
+  "gemini-3.5-flash-minimal": "gemini-3.5-flash-low",
+  "gemini-3.5-flash-medium": "gemini-3.5-flash-low",
+  "gemini-3.5-flash-high": "gemini-3.5-flash-low",
 
   // Claude proxy names (gemini- prefix for compatibility)
   "gemini-claude-opus-4-6-thinking-low": "claude-opus-4-6-thinking",
@@ -63,6 +69,11 @@ const TIER_REGEX = /-(minimal|low|medium|high)$/;
 const QUOTA_PREFIX_REGEX = /^antigravity-/i;
 const GEMINI_3_PRO_REGEX = /^gemini-3(?:\.\d+)?-pro/i;
 const GEMINI_3_FLASH_REGEX = /^gemini-3(?:\.\d+)?-flash/i;
+// Flash variants that MUST keep a tier suffix on the Antigravity backend.
+// Today only gemini-3.5-flash is exposed without a bare alias (only
+// `gemini-3.5-flash-low` exists). Plain `gemini-3-flash` keeps using
+// the bare name + thinkingLevel param.
+const GEMINI_FLASH_REQUIRES_TIER_REGEX = /^gemini-3\.5-flash/i;
 
 // ANTIGRAVITY_ONLY_MODELS removed - all models now default to antigravity
 
@@ -179,14 +190,22 @@ export function resolveModelWithTier(requestedModel: string, options: ModelResol
   // For Antigravity Gemini 3 Pro models without explicit tier, append default tier
   // Antigravity API: gemini-3-pro requires tier suffix (gemini-3-pro-low/high)
   //                  gemini-3-flash uses bare name + thinkingLevel param
+  //                  gemini-3.5-flash requires tier suffix - only -low is exposed today
   // Pro defaults to -low unless an explicit tier is provided
   const isGemini3Pro = isGemini3ProModel(modelWithoutQuota);
   const isGemini3Flash = isGemini3FlashModel(modelWithoutQuota);
-  
+  const flashRequiresTier = GEMINI_FLASH_REQUIRES_TIER_REGEX.test(modelWithoutQuota);
+
   let antigravityModel = modelWithoutQuota;
   if (skipAlias) {
     if (isGemini3Pro && !tier && !isImageModel) {
       antigravityModel = `${modelWithoutQuota}-low`;
+    } else if (flashRequiresTier && !tier) {
+      // 3.5-flash without tier -> default to -low (only supported tier today)
+      antigravityModel = `${modelWithoutQuota}-low`;
+    } else if (flashRequiresTier && tier) {
+      // 3.5-flash currently only supports -low on the backend; force it
+      antigravityModel = `${baseName}-low`;
     } else if (isGemini3Flash && tier) {
       antigravityModel = baseName;
     }

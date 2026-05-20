@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- **#572 / #573** - Added support for `gemini-3.5-flash` on the Antigravity backend. The backend currently only exposes the `gemini-3.5-flash-low` variant (verified via `fetchAvailableModels`), so all higher tiers are mapped down to `-low` instead of failing with a 500 Internal error. Model is exposed in the picker as `antigravity-gemini-3.5-flash` with a single `low` variant.
+
 ## [1.6.0] - 2026-02-20
 
 ### Fixed
